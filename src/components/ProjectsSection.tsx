@@ -102,7 +102,7 @@ const ProjectsSection = () => (
 
     <div className="relative mx-auto max-w-6xl z-10">
       {/* 3D Cyber Gate Showcase Stage */}
-      <div className="rounded-3xl border border-violet-500/20 bg-black/50 backdrop-blur-xl overflow-visible p-2 sm:p-6 shadow-2xl relative">
+      <div className="rounded-3xl border border-violet-500/20 bg-black/50 backdrop-blur-xl overflow-hidden p-2 sm:p-6 shadow-2xl relative">
         <FeatureCarousel
           className="bg-transparent py-4"
           title={
