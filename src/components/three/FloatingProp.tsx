@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useGLTF, PresentationControls } from '@react-three/drei';
+import { useGLTF, PresentationControls, Preload } from '@react-three/drei';
 import * as THREE from 'three';
 import { supportsWebGL } from '@/lib/webgl';
 import { fitModelToContainer } from '@/lib/three-fit';
@@ -18,13 +18,36 @@ export interface FloatingPropProps {
   interactive?: boolean;
 }
 
+// Preload + decoder path centralized in src/lib/model-preload.ts
 const modelPaths: Record<PropKind, string> = {
   dagger: '/models/optimized/rune-dagger.glb',
   crystal: '/models/optimized/crystal-core.glb',
 };
-useGLTF.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
-useGLTF.preload(modelPaths.dagger);
-useGLTF.preload(modelPaths.crystal);
+/** In-canvas placeholder shown while a prop GLB loads */
+function PropPlaceholder() {
+  const ref = useRef<THREE.Mesh>(null);
+
+  useFrame((state) => {
+    if (!ref.current) return;
+    const t = state.clock.elapsedTime;
+    ref.current.rotation.x = t * 0.4;
+    ref.current.rotation.y = t * 0.6;
+    const mat = ref.current.material as THREE.MeshBasicMaterial;
+    mat.opacity = 0.2 + Math.sin(t * 2.0) * 0.12;
+  });
+
+  return (
+    <mesh ref={ref}>
+      <icosahedronGeometry args={[0.6, 1]} />
+      <meshBasicMaterial
+        color="#7c3aed"
+        transparent
+        opacity={0.25}
+        wireframe
+      />
+    </mesh>
+  );
+}
 
 function Model({
   kind,
@@ -151,7 +174,7 @@ export default function FloatingProp(props: FloatingPropProps) {
           <ambientLight intensity={0.6} />
           <directionalLight position={[3, 4, 4]} intensity={3.8} color="#ddd6fe" />
           <pointLight color={props.emissive || "#7c3aed"} intensity={props.pointLightIntensity ?? 12} position={[-2, -1, 2]} />
-          <Suspense fallback={null}>
+          <Suspense fallback={<PropPlaceholder />}>
             {props.interactive ? (
               <PresentationControls
                 global={false}
@@ -168,6 +191,7 @@ export default function FloatingProp(props: FloatingPropProps) {
               <Model {...props} />
             )}
           </Suspense>
+          <Preload all />
         </Canvas>
       )}
     </div>

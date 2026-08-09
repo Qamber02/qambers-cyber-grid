@@ -1,14 +1,13 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useGLTF } from '@react-three/drei';
+import { useGLTF, Preload } from '@react-three/drei';
 import * as THREE from 'three';
 import { supportsWebGL } from '@/lib/webgl';
 import { fitModelToContainer } from '@/lib/three-fit';
 import type { Director } from '@/components/GateContext';
 
+// Preload + decoder path centralized in src/lib/model-preload.ts
 const PORTAL_MODEL = '/models/optimized/portal-ring.glb';
-useGLTF.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
-useGLTF.preload(PORTAL_MODEL);
 
 interface GateContentProps {
   emissiveIntensity?: number;
@@ -206,6 +205,31 @@ export function GateContent({ emissiveIntensity = 1.35, director }: GateContentP
   );
 }
 
+/** In-canvas placeholder shown while the portal GLB loads */
+function PortalPlaceholder() {
+  const ref = useRef<THREE.Mesh>(null);
+
+  useFrame((state) => {
+    if (!ref.current) return;
+    const t = state.clock.elapsedTime;
+    const mat = ref.current.material as THREE.MeshBasicMaterial;
+    mat.opacity = 0.25 + Math.sin(t * 2.5) * 0.15;
+    ref.current.rotation.z = t * 0.3;
+  });
+
+  return (
+    <mesh ref={ref}>
+      <ringGeometry args={[0.8, 1.0, 64]} />
+      <meshBasicMaterial
+        color="#7c3aed"
+        transparent
+        opacity={0.3}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
+  );
+}
+
 function PortalFallback() {
   return <div className="portal-fallback" aria-hidden="true"><span>⌬</span></div>;
 }
@@ -242,9 +266,10 @@ export default function PortalScene({ director, frameloop = 'always' }: PortalSc
       <ambientLight intensity={0.4} />
       <directionalLight position={[3, 4, 5]} intensity={3.2} color="#c4b5fd" />
       <pointLight color="#a78bfa" intensity={12} distance={8} position={[-2, -2, 2]} />
-      <Suspense fallback={null}>
+      <Suspense fallback={<PortalPlaceholder />}>
         <GateContent director={director} />
       </Suspense>
+      <Preload all />
     </Canvas>
   );
 }

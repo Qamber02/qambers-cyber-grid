@@ -233,7 +233,17 @@ export default function BootSequence() {
             />
           }
         >
-          <Suspense fallback={null}>
+          <Suspense fallback={
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div
+                className="w-40 h-40 rounded-full border-2 border-violet-500/30 border-t-violet-400"
+                style={{
+                  animation: 'spin 1.2s linear infinite',
+                  boxShadow: '0 0 40px rgba(124, 58, 237, 0.25), inset 0 0 30px rgba(124, 58, 237, 0.15)',
+                }}
+              />
+            </div>
+          }>
             <PortalScene director={directorRef} />
           </Suspense>
         </PortalErrorBoundary>
