@@ -1,121 +1,88 @@
-import { FeatureCarousel, ProjectData } from '@/components/ui/feature-carousel';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { projectsData } from '@/data/projects';
+import PhoneProjectsView from './projects/PhoneProjectsView';
 
-const systemGatesData: ProjectData[] = [
-  {
-    id: 1,
-    gateNumber: '01',
-    rank: 'S-RANK',
-    title: 'Cherág',
-    subtitle: 'AI Study Platform for Low Connectivity',
-    status: '800+ Users Live',
-    description:
-      'AI-powered study assistant designed for students with limited/unreliable internet. Features an automatic failover cascade.',
-    features: [
-      '5-tier LLM cascade fallback (Gemini, DeepSeek, Groq, HuggingFace)',
-      'Cognitive Belief Graph Engine modeling per-concept student understanding',
-    ],
-    stack: ['React 19', 'FastAPI', 'Supabase', 'Gemini AI', 'Vite'],
-    link: 'https://cherag.pages.dev',
-    repo: 'https://github.com/Qamber02/cherag',
-  },
-  {
-    id: 2,
-    gateNumber: '02',
-    rank: 'S-RANK',
-    title: 'Karwan',
-    subtitle: 'Hyperlocal Food Delivery for Gwadar & Turbat',
-    status: 'Zero-Coverage Region',
-    description:
-      'Hyperlocal food delivery platform built specifically for Gwadar and Turbat — regions with zero existing food delivery coverage.',
-    features: [
-      'Engineered customer app, vendor dashboard, and admin panel on unified backend',
-      'Multi-role authentication with RBAC and session persistence',
-    ],
-    stack: ['Flutter', 'FastAPI', 'Supabase', 'React', 'RBAC'],
-    link: '#',
-  },
-  {
-    id: 3,
-    gateNumber: '03',
-    rank: 'A-RANK',
-    title: 'Offline-First POS System',
-    subtitle: 'Retail Point of Sale with IndexedDB',
-    status: '100% Offline Capable',
-    description:
-      'Full-featured, offline-first POS system built specifically for low-connectivity retail environments.',
-    features: [
-      'Runs at 100% capacity offline with local IndexedDB storage',
-      'Automatic background sync to Supabase when internet reconnects',
-    ],
-    stack: ['React 18', 'TypeScript', 'IndexedDB', 'Supabase', 'Electron'],
-    link: '#',
-    repo: 'https://github.com/Qamber02/pos-system',
-  },
-  {
-    id: 4,
-    gateNumber: '04',
-    rank: 'A-RANK',
-    title: 'DSA Visualizer',
-    subtitle: 'Interactive Algorithm & Data Structure Tool',
-    status: '40% Comprehension Boost',
-    description:
-      'Interactive visualization tool illustrating complex data structures and algorithms dynamically.',
-    features: [
-      '15+ interactive visualizer modules for algorithms & data structures',
-      '40% increase in user comprehension during usability testing',
-    ],
-    stack: ['TypeScript', 'Next.js', 'Tailwind CSS', 'React Hooks'],
-    link: '#',
-    repo: 'https://github.com/Qamber02/dsa-visualizer',
-  },
-  {
-    id: 5,
-    gateNumber: '05',
-    rank: 'B-RANK',
-    title: 'Pajjar',
-    subtitle: 'High-Performance Offline Dictionary',
-    status: 'Local Instance',
-    description:
-      'High-performance offline dictionary application engineered to provide instant search and robust local data storage.',
-    features: [
-      'Zero-latency offline search queries across full dictionary catalog',
-      'Optimized local database architecture for zero-delay response',
-    ],
-    stack: ['Flutter', 'Dart', 'SQLite'],
-    link: '#',
-  },
-];
+// Lazily loaded ONLY on desktop (>= 1024px) with a fine pointer — phones never download PC code.
+const DesktopProjectsPC = lazy(() => import('./projects/DesktopProjectsPC'));
 
-const ProjectsSection = () => (
-  <section id="projects" className="relative min-h-screen px-3 sm:px-6 py-12 sm:py-20 overflow-hidden">
-    {/* Subtle Soldiers Background Overlay */}
-    <div 
-      className="absolute top-0 left-0 w-full h-[900px] opacity-[0.08] pointer-events-none mix-blend-screen" 
-      style={{
-        backgroundImage: 'url(/images/soldiers.jpg)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'top center',
-        maskImage: 'linear-gradient(to bottom, black 20%, transparent 100%)',
-        WebkitMaskImage: 'linear-gradient(to bottom, black 20%, transparent 100%)'
-      }} 
-    />
+const DESKTOP_PC_QUERY = '(min-width: 1024px) and (pointer: fine)';
 
-    <div className="relative mx-auto max-w-6xl z-10">
-      {/* 3D Cyber Gate Showcase Stage */}
-      <div className="rounded-3xl border border-violet-500/20 bg-black/50 backdrop-blur-xl overflow-hidden p-2 sm:p-6 shadow-2xl relative">
-        <FeatureCarousel
-          className="bg-transparent py-4"
-          title={
-            <>
-              SYSTEM DIRECTORY // <span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-400 via-purple-300 to-blue-400">GATES</span>
-            </>
-          }
-          subtitle="Explore completed instances, practical software systems, and low-latency infrastructure engineered for real-world impact."
-          projects={systemGatesData}
-        />
+function useIsDesktopPC(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia(DESKTOP_PC_QUERY).matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia(DESKTOP_PC_QUERY);
+    const onChange = (event: MediaQueryListEvent) => setIsDesktop(event.matches);
+    setIsDesktop(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
+  return isDesktop;
+}
+
+const ProjectsSection = () => {
+  const isDesktopPC = useIsDesktopPC();
+
+  return (
+    <section
+      id="projects"
+      className="relative min-h-screen px-0 sm:px-6 py-10 sm:py-20 overflow-x-clip"
+    >
+      {/* Subtle Soldiers Background Overlay */}
+      <div
+        className="absolute top-0 left-0 w-full h-[900px] opacity-[0.08] pointer-events-none mix-blend-screen"
+        style={{
+          backgroundImage: 'url(/images/soldiers.webp)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'top center',
+          maskImage: 'linear-gradient(to bottom, black 20%, transparent 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, black 20%, transparent 100%)',
+        }}
+      />
+
+      <div className="relative mx-auto max-w-6xl z-10">
+        {isDesktopPC ? (
+          <div className="rounded-3xl border border-violet-500/20 bg-black/50 backdrop-blur-xl p-4 sm:p-6 shadow-2xl">
+            <Suspense
+              fallback={
+                <div className="flex h-[580px] xl:h-[640px] items-center justify-center rounded-2xl border border-violet-500/25 bg-[#08070e]">
+                  <span className="font-mono text-xs tracking-[0.25em] text-violet-300 animate-pulse">
+                    BOOTING WORKSTATION...
+                  </span>
+                </div>
+              }
+            >
+              <DesktopProjectsPC projects={projectsData} />
+            </Suspense>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center px-2 sm:px-6 py-4">
+            <div className="mb-6 sm:mb-8 max-w-xl text-center px-2">
+              <p className="system-label text-violet-300">SYSTEM DIRECTORY // GATES</p>
+              <h1 className="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+                Explore the{' '}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-400 via-purple-300 to-violet-500">
+                  Gates
+                </span>
+                .
+              </h1>
+              <p className="mt-2.5 text-sm text-white/70 leading-relaxed">
+                Tap an app inside the phone to inspect screenshots, stack, and live links.
+              </p>
+            </div>
+
+            <PhoneProjectsView projects={projectsData} />
+          </div>
+        )}
       </div>
-    </div>
-  </section>
-);
+    </section>
+  );
+};
 
 export default ProjectsSection;
