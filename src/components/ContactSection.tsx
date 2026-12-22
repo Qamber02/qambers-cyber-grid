@@ -7,7 +7,7 @@ const ContactSection = () => (
     <div 
       className="absolute inset-0 w-full h-full opacity-[0.12] pointer-events-none mix-blend-screen" 
       style={{
-        backgroundImage: 'url(/images/hero.jpg)',
+        backgroundImage: 'url(/images/hero.webp)',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         maskImage: 'linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%)',

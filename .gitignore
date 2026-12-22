@@ -26,3 +26,6 @@ dist-ssr
 
 # Source GLBs are retained locally; optimized runtime assets ship with the app.
 public/models/raw/
+
+# Local browser profile data (contains cookies/keys)
+ffprofile/

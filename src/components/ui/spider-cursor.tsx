@@ -1,178 +1,175 @@
-"use client"
-
-import { useEffect, useRef } from "react"
+import { useEffect, useRef } from 'react';
+import {
+  useLowPowerMode,
+  usePageVisible,
+  usePrefersReducedMotion,
+} from '@/hooks/use-performance-guards';
 
 export function SpiderCursor() {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const isPageVisible = usePageVisible();
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const lowPower = useLowPowerMode();
+
+  const shouldDisable = prefersReducedMotion || lowPower;
 
   useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
+    if (shouldDisable) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-    let w: number, h: number
-    const ctx = canvas.getContext("2d")!
-    const { sin, cos, PI, hypot, min, max } = Math
+    let width = 0;
+    let height = 0;
+    let rafId = 0;
+    let active = isPageVisible;
 
-    function spawn() {
-      const pts = many(333, () => {
-        return {
-          x: rnd(window.innerWidth),
-          y: rnd(window.innerHeight),
-          len: 0,
-          r: 0,
-          t: 0,
-        }
-      })
+    const { sin, cos, PI, hypot, min, max } = Math;
 
-      const pts2 = many(9, (i) => {
-        return {
-          x: cos((i / 9) * PI * 2),
-          y: sin((i / 9) * PI * 2),
-        }
-      })
-
-      const seed = rnd(100)
-      let tx = rnd(window.innerWidth)
-      let ty = rnd(window.innerHeight)
-      let x = rnd(window.innerWidth)
-      let y = rnd(window.innerHeight)
-      const kx = rnd(0.5, 0.5)
-      const ky = rnd(0.5, 0.5)
-      const walkRadius = pt(rnd(50, 50), rnd(50, 50))
-      const r = window.innerWidth / rnd(100, 150)
-
-      function paintPt(pt: any) {
-        pts2.forEach((pt2) => {
-          if (!pt.len) return
-          drawLine(
-            lerp(x + pt2.x * r, pt.x, pt.len * pt.len),
-            lerp(y + pt2.y * r, pt.y, pt.len * pt.len),
-            x + pt2.x * r,
-            y + pt2.y * r,
-          )
-        })
-        drawCircle(pt.x, pt.y, pt.r)
-      }
-
-      return {
-        follow(x: number, y: number) {
-          tx = x
-          ty = y
-        },
-
-        tick(t: number) {
-          const selfMoveX = cos(t * kx + seed) * walkRadius.x
-          const selfMoveY = sin(t * ky + seed) * walkRadius.y
-          const fx = tx + selfMoveX
-          const fy = ty + selfMoveY
-
-          x += min(window.innerWidth / 100, (fx - x) / 10)
-          y += min(window.innerWidth / 100, (fy - y) / 10)
-
-          let i = 0
-          pts.forEach((pt) => {
-            const dx = pt.x - x,
-              dy = pt.y - y
-            const len = hypot(dx, dy)
-            let r = min(2, window.innerWidth / len / 5)
-            pt.t = 0
-            const increasing = len < window.innerWidth / 10 && i++ < 8
-            const dir = increasing ? 0.1 : -0.1
-            if (increasing) {
-              r *= 1.5
-            }
-            pt.r = r
-            pt.len = max(0, min(pt.len + dir, 1))
-            paintPt(pt)
-          })
-        },
-      }
+    function rnd(scale = 1, offset = 0) {
+      return Math.random() * scale + offset;
     }
 
-    const spiders = many(2, spawn)
-
-    const handlePointerMove = (e: PointerEvent) => {
-      spiders.forEach((spider) => {
-        spider.follow(e.clientX, e.clientY)
-      })
+    function many<T>(count: number, factory: (index: number) => T): T[] {
+      return Array.from({ length: count }, (_, index) => factory(index));
     }
 
-    const handleTouchMove = (e: TouchEvent) => {
-      if (e.touches.length > 0) {
-        const touch = e.touches[0]
-        spiders.forEach((spider) => {
-          spider.follow(touch.clientX, touch.clientY)
-        })
-      }
+    function lerp(start: number, end: number, amount: number) {
+      return start + (end - start) * amount;
     }
 
-    function anim(t: number) {
-      if (w !== window.innerWidth) w = canvas.width = window.innerWidth
-      if (h !== window.innerHeight) h = canvas.height = window.innerHeight
-      ctx.fillStyle = "#000"
-      drawCircle(0, 0, w * 10)
-      ctx.fillStyle = ctx.strokeStyle = "#fff"
-      t /= 1000
-      spiders.forEach((spider) => spider.tick(t))
-      requestAnimationFrame(anim)
+    function noise(xVal: number, yVal: number, tVal = 101) {
+      const w0 = sin(0.3 * xVal + 1.4 * tVal + 2.0 + 2.5 * sin(0.4 * yVal - 1.3 * tVal + 1.0));
+      const w1 = sin(0.2 * yVal + 1.5 * tVal + 2.8 + 2.3 * sin(0.5 * xVal - 1.2 * tVal + 0.5));
+      return w0 + w1;
     }
 
-    function rnd(x = 1, dx = 0) {
-      return Math.random() * x + dx
-    }
-
-    function drawCircle(x: number, y: number, r: number) {
-      ctx.beginPath()
-      ctx.ellipse(x, y, r, r, 0, 0, PI * 2)
-      ctx.fill()
+    function drawCircle(cx: number, cy: number, radius: number) {
+      ctx!.beginPath();
+      ctx!.ellipse(cx, cy, radius, radius, 0, 0, PI * 2);
+      ctx!.fill();
     }
 
     function drawLine(x0: number, y0: number, x1: number, y1: number) {
-      ctx.beginPath()
-      ctx.moveTo(x0, y0)
-      many(100, (i) => {
-        i = (i + 1) / 100
-        const x = lerp(x0, x1, i)
-        const y = lerp(y0, y1, i)
-        const k = noise(x / 5 + x0, y / 5 + y0) * 2
-        ctx.lineTo(x + k, y + k)
-      })
-      ctx.stroke()
+      ctx!.beginPath();
+      ctx!.moveTo(x0, y0);
+      const segments = 20;
+      for (let step = 1; step <= segments; step++) {
+        const ratio = step / segments;
+        const px = lerp(x0, x1, ratio);
+        const py = lerp(y0, y1, ratio);
+        const jitter = noise(px / 5 + x0, py / 5 + y0) * 2;
+        ctx!.lineTo(px + jitter, py + jitter);
+      }
+      ctx!.stroke();
     }
 
-    function many<T>(n: number, f: (i: number) => T): T[] {
-      return [...Array(n)].map((_, i) => f(i))
+    function spawn() {
+      const pts = many(160, () => ({
+        x: rnd(window.innerWidth),
+        y: rnd(window.innerHeight),
+        len: 0,
+        r: 0,
+      }));
+
+      const ringPts = many(9, (index) => ({
+        x: cos((index / 9) * PI * 2),
+        y: sin((index / 9) * PI * 2),
+      }));
+
+      const seed = rnd(100);
+      let targetX = rnd(window.innerWidth);
+      let targetY = rnd(window.innerHeight);
+      let posX = rnd(window.innerWidth);
+      let posY = rnd(window.innerHeight);
+      const walkRadius = 50;
+      const bodyRadius = window.innerWidth / rnd(100, 150);
+
+      function paintPoint(point: { x: number; y: number; len: number; r: number }) {
+        if (!point.len) {
+          drawCircle(point.x, point.y, point.r);
+          return;
+        }
+        const blend = point.len * point.len;
+        for (const offset of ringPts) {
+          drawLine(
+            lerp(posX + offset.x * bodyRadius, point.x, blend),
+            lerp(posY + offset.y * bodyRadius, point.y, blend),
+            posX + offset.x * bodyRadius,
+            posY + offset.y * bodyRadius,
+          );
+        }
+        drawCircle(point.x, point.y, point.r);
+      }
+
+      return {
+        follow(nextX: number, nextY: number) {
+          targetX = nextX;
+          targetY = nextY;
+        },
+        tick(seconds: number) {
+          const fx = targetX + cos(seconds * 0.5 + seed) * walkRadius;
+          const fy = targetY + sin(seconds * 0.5 + seed) * walkRadius;
+
+          posX += min(window.innerWidth / 100, (fx - posX) / 10);
+          posY += min(window.innerWidth / 100, (fy - posY) / 10);
+
+          let legCount = 0;
+          for (const point of pts) {
+            const dx = point.x - posX;
+            const dy = point.y - posY;
+            const dist = hypot(dx, dy) || 1;
+            let radius = min(2, window.innerWidth / dist / 5);
+            const attached = dist < window.innerWidth / 10 && legCount++ < 8;
+            if (attached) radius *= 1.5;
+            point.r = radius;
+            point.len = max(0, min(point.len + (attached ? 0.1 : -0.1), 1));
+            paintPoint(point);
+          }
+        },
+      };
     }
 
-    function lerp(a: number, b: number, t: number) {
-      return a + (b - a) * t
-    }
+    const spiders = many(2, spawn);
 
-    function noise(x: number, y: number, t = 101) {
-      const w0 = sin(0.3 * x + 1.4 * t + 2.0 + 2.5 * sin(0.4 * y + -1.3 * t + 1.0))
-      const w1 = sin(0.2 * y + 1.5 * t + 2.8 + 2.3 * sin(0.5 * x + -1.2 * t + 0.5))
-      return w0 + w1
-    }
+    const handlePointerMove = (event: PointerEvent) => {
+      for (const spider of spiders) {
+        spider.follow(event.clientX, event.clientY);
+      }
+    };
 
-    function pt(x: number, y: number) {
-      return { x, y }
-    }
+    const animate = (timestamp: number) => {
+      if (!active) return;
+      if (width !== window.innerWidth) width = canvas.width = window.innerWidth;
+      if (height !== window.innerHeight) height = canvas.height = window.innerHeight;
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = 'rgba(221, 214, 254, 0.55)';
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.35)';
+      const seconds = timestamp / 1000;
+      for (const spider of spiders) {
+        spider.tick(seconds);
+      }
+      rafId = requestAnimationFrame(animate);
+    };
 
-    window.addEventListener("pointermove", handlePointerMove)
-    window.addEventListener("touchmove", handleTouchMove)
-    window.addEventListener("touchstart", handleTouchMove)
-    requestAnimationFrame(anim)
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    if (active) {
+      rafId = requestAnimationFrame(animate);
+    }
 
     return () => {
-      window.removeEventListener("pointermove", handlePointerMove)
-      window.removeEventListener("touchmove", handleTouchMove)
-      window.removeEventListener("touchstart", handleTouchMove)
-    }
-  }, [])
+      active = false;
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', handlePointerMove);
+    };
+  }, [shouldDisable, isPageVisible]);
+
+  if (shouldDisable) return null;
 
   return (
     <div className="fixed inset-0 z-[1] pointer-events-none overflow-hidden m-0 w-full h-full">
-      <canvas ref={canvasRef} className="block w-full h-full pointer-events-none" style={{ display: "block" }} />
+      <canvas ref={canvasRef} className="block w-full h-full pointer-events-none" />
     </div>
-  )
+  );
 }

@@ -12,15 +12,18 @@ const Layout = ({ children }: LayoutProps) => {
   const cursorGlowRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
 
-  // Cursor glow — one listener for the whole app lifetime
+  // Cursor glow — one passive listener for fine-pointer non-reduced-motion devices only
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (isCoarse || prefersReduced) return;
+
+    const handleMouseMove = (event: MouseEvent) => {
       if (cursorGlowRef.current) {
-        cursorGlowRef.current.style.left = `${e.clientX}px`;
-        cursorGlowRef.current.style.top = `${e.clientY}px`;
+        cursorGlowRef.current.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0) translate(-50%, -50%)`;
       }
     };
-    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, []);
 
@@ -36,16 +39,16 @@ const Layout = ({ children }: LayoutProps) => {
       {/* Global thematic overlay - broken glass (subtle) */}
       <div
         className="fixed inset-0 z-0 pointer-events-none opacity-[0.07] mix-blend-screen bg-cover bg-center"
-        style={{ backgroundImage: 'url(/images/broken-glass.jpg)' }}
+        style={{ backgroundImage: 'url(/images/broken-glass.webp)' }}
       />
       {/* SpiderCursor — global overlay below page content — z-index 1 */}
       <SpiderCursor />
 
-      {/* Cursor glow — hidden on touch devices anyway — z-index 2 */}
+      {/* Cursor glow — GPU transform only, hidden on touch devices — z-index 2 */}
       <div
         ref={cursorGlowRef}
-        className="pointer-events-none fixed z-[2] h-96 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-700/5 blur-3xl"
-        style={{ transition: 'left 0.1s, top 0.1s' }}
+        className="pointer-events-none fixed left-0 top-0 z-[2] h-96 w-96 rounded-full bg-violet-700/5 blur-3xl will-change-transform"
+        style={{ transform: 'translate3d(-9999px, -9999px, 0)' }}
       />
 
       {/* Persistent nav — hidden on home (hero has its own CTA buttons) — z-index 50

@@ -49,8 +49,9 @@ export function SterlingGateKineticNavigation() {
     }
 
     const ctx = gsap.context(() => {
+      const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const arrowLine = document.querySelector(".arrow-line");
-      if (arrowLine) {
+      if (arrowLine && !prefersReduced) {
         const pathLength = (arrowLine as SVGPathElement).getTotalLength();
         gsap.set(arrowLine, { strokeDasharray: pathLength, strokeDashoffset: pathLength });
         const arrowTl = gsap.timeline({ repeat: -1, repeatDelay: 0.8 });
@@ -119,6 +120,7 @@ export function SterlingGateKineticNavigation() {
     if (!containerRef.current) return;
       
     const ctx = gsap.context(() => {
+      const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const navWrap = containerRef.current!.querySelector(".nav-overlay-wrapper");
       const menu = containerRef.current!.querySelector(".menu-content");
       const overlay = containerRef.current!.querySelector(".overlay");
@@ -130,7 +132,7 @@ export function SterlingGateKineticNavigation() {
       const menuButtonTexts = menuButton?.querySelectorAll("p");
       const menuButtonIcon = menuButton?.querySelector(".menu-button-icon");
 
-      const tl = gsap.timeline();
+      const tl = gsap.timeline({ defaults: prefersReduced ? { duration: 0.01, stagger: 0 } : undefined });
       
       if (isMenuOpen) {
         if (navWrap) navWrap.setAttribute("data-nav", "open");

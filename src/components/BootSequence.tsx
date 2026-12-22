@@ -33,17 +33,25 @@ const MESSAGES = [
   'Arise, Qamber Muhammad Hanif.',
 ];
 
-// ── Typewriter hook with reset support ──
-function useTypewriter(messages: string[], resetKey: any) {
-  const [msgIndex, setMsgIndex] = useState(0);
-  const [charCount, setCharCount] = useState(0);
+// ── Typewriter hook with reset & reduced-motion support ──
+function useTypewriter(messages: string[], resetKey: string, skipAnimation: boolean) {
+  const [msgIndex, setMsgIndex] = useState(() => (skipAnimation ? Math.max(0, messages.length - 1) : 0));
+  const [charCount, setCharCount] = useState(() =>
+    skipAnimation ? (messages[messages.length - 1]?.length ?? 0) : 0,
+  );
 
   useEffect(() => {
+    if (skipAnimation) {
+      setMsgIndex(Math.max(0, messages.length - 1));
+      setCharCount(messages[messages.length - 1]?.length ?? 0);
+      return;
+    }
     setMsgIndex(0);
     setCharCount(0);
-  }, [resetKey]);
+  }, [resetKey, skipAnimation, messages]);
 
   useEffect(() => {
+    if (skipAnimation) return;
     const msg = messages[msgIndex];
     if (!msg) return;
     if (charCount < msg.length) {
@@ -57,12 +65,13 @@ function useTypewriter(messages: string[], resetKey: any) {
       }, 460);
       return () => window.clearTimeout(t);
     }
-  }, [charCount, msgIndex, messages]);
+  }, [charCount, msgIndex, messages, skipAnimation]);
 
   const done =
-    Boolean(messages[msgIndex]) &&
-    msgIndex === messages.length - 1 &&
-    charCount === messages[msgIndex].length;
+    skipAnimation ||
+    (Boolean(messages[msgIndex]) &&
+      msgIndex === messages.length - 1 &&
+      charCount === messages[msgIndex].length);
 
   return { text: messages[msgIndex]?.slice(0, charCount) || '', done };
 }
@@ -77,13 +86,38 @@ export default function BootSequence() {
   const pillRef        = useRef<HTMLDivElement>(null);
   const blackClipRef   = useRef<HTMLDivElement>(null);
 
-  // ── Hero canvas state — pre-mounted at opacity 0, frameloop=never ──
+  const gsapCtxRef     = useRef<gsap.Context | null>(null);
+
+  // Respect reduced-motion preference
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ── Hero canvas state — pre-mounted at opacity 0 ──
   const [heroMounted, setHeroMounted]     = useState(false);
   const [heroVisible, setHeroVisible]     = useState(false);
-  const [heroFrameloop, setHeroFrameloop] = useState<'always' | 'never'>('never');
   const [animating, setAnimating]         = useState(false);
+  const [portalReady, setPortalReady]     = useState(false);
 
-  const { text, done } = useTypewriter(MESSAGES, status);
+  const { text, done } = useTypewriter(MESSAGES, status, prefersReduced);
+
+  // Defer 3D portal mount until after initial text/UI paints cleanly
+  useEffect(() => {
+    if (status !== 'showing') {
+      setPortalReady(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setPortalReady(true), 250);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
+  // Clean up any active GSAP timeline on unmount
+  useEffect(() => {
+    return () => {
+      gsapCtxRef.current?.revert();
+      gsapCtxRef.current = null;
+    };
+  }, []);
 
   // Clean reset whenever status becomes 'showing' (e.g. on Gate Replay)
   useEffect(() => {
@@ -91,7 +125,6 @@ export default function BootSequence() {
       setAnimating(false);
       setHeroMounted(false);
       setHeroVisible(false);
-      setHeroFrameloop('never');
       if (directorRef.current) {
         directorRef.current.progress = 0;
       }
@@ -103,30 +136,33 @@ export default function BootSequence() {
     }
   }, [status, directorRef]);
 
-  // Respect reduced-motion preference
-  const prefersReduced =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
   const handleEnter = useCallback(() => {
     if (animating) return;
     setAnimating(true);
+
+    // Warm the Hero Rune Dagger GLB during the gate fly-through transition
+    void import('@/lib/model-preload')
+      .then((mod) => mod.preloadDaggerModel())
+      .catch(() => {
+        // Non-fatal: FloatingProp will load the model directly on mount
+      });
 
     // Step 1: pre-mount hero canvas (idle, invisible)
     setHeroMounted(true);
 
     if (prefersReduced) {
       // Reduced-motion: plain opacity cross-fade, no zoom
-      const tl = gsap.timeline({
-        onComplete: () => {
-          enter();
-        },
-      });
-      tl.to(overlayRef.current, { autoAlpha: 0, duration: 0.3 })
-        .call(() => {
-          setHeroFrameloop('always');
+      const ctx = gsap.context(() => {
+        const tl = gsap.timeline({
+          onComplete: () => {
+            enter();
+          },
+        });
+        tl.to(overlayRef.current, { autoAlpha: 0, duration: 0.25 }).call(() => {
           setHeroVisible(true);
         });
+      });
+      gsapCtxRef.current = ctx;
       return;
     }
 
@@ -135,6 +171,7 @@ export default function BootSequence() {
       const tl = gsap.timeline({
         onComplete: () => {
           ctx.revert();
+          if (gsapCtxRef.current === ctx) gsapCtxRef.current = null;
         },
       });
 
@@ -145,7 +182,7 @@ export default function BootSequence() {
         ease: 'power2.inOut',
       }, 0);
 
-      // Staggered UI fade — label → message → pill (name last would need separate ref)
+      // Staggered UI fade — label → message → pill
       tl.to(
         [labelRef.current, messageRef.current, pillRef.current].filter(Boolean),
         {
@@ -165,9 +202,8 @@ export default function BootSequence() {
         0.85,
       );
 
-      // ~1.0s: at black peak — flip hero frameloop, fade in
+      // ~1.0s: at black peak — fade in
       tl.call(() => {
-        setHeroFrameloop('always');
         setHeroVisible(true);
       }, [], 1.0);
 
@@ -182,13 +218,14 @@ export default function BootSequence() {
         enter();
       }, [], 1.2);
     });
+    gsapCtxRef.current = ctx;
   }, [animating, directorRef, enter, prefersReduced]);
 
   // Don't render anything if already entered
   if (status === 'entered') return null;
 
   return (
-    <div className="boot-sequence fixed inset-0 z-[100] overflow-hidden bg-[#050507]">
+    <div ref={overlayRef} className="boot-sequence fixed inset-0 z-[100] overflow-hidden bg-[#050507]">
       {/* ── Full-black cross-fade clip overlay ── */}
       <div
         ref={blackClipRef}
@@ -214,12 +251,12 @@ export default function BootSequence() {
       {/* ── Gate atmospheric background ── */}
       <div
         className="absolute inset-0 z-0 opacity-45 bg-cover bg-center"
-        style={{ backgroundImage: 'url(/images/gate.jpg)' }}
+        style={{ backgroundImage: 'url(/images/gate.webp)' }}
         aria-hidden="true"
       />
       <div
         className="absolute inset-0 z-0 opacity-40 mix-blend-screen bg-cover bg-center pointer-events-none"
-        style={{ backgroundImage: 'url(/images/broken-glass.jpg)' }}
+        style={{ backgroundImage: 'url(/images/broken-glass.webp)' }}
         aria-hidden="true"
       />
 
@@ -229,11 +266,25 @@ export default function BootSequence() {
           fallback={
             <div
               className="absolute inset-0 opacity-40 bg-cover bg-center"
-              style={{ backgroundImage: 'url(/images/gate.jpg)' }}
+              style={{ backgroundImage: 'url(/images/gate.webp)' }}
             />
           }
         >
-          <Suspense fallback={
+          {portalReady ? (
+            <Suspense fallback={
+              <div className="absolute inset-0 flex items-center justify-center">
+                <div
+                  className="w-40 h-40 rounded-full border-2 border-violet-500/30 border-t-violet-400"
+                  style={{
+                    animation: 'spin 1.2s linear infinite',
+                    boxShadow: '0 0 40px rgba(124, 58, 237, 0.25), inset 0 0 30px rgba(124, 58, 237, 0.15)',
+                  }}
+                />
+              </div>
+            }>
+              <PortalScene director={directorRef} />
+            </Suspense>
+          ) : (
             <div className="absolute inset-0 flex items-center justify-center">
               <div
                 className="w-40 h-40 rounded-full border-2 border-violet-500/30 border-t-violet-400"
@@ -243,9 +294,7 @@ export default function BootSequence() {
                 }}
               />
             </div>
-          }>
-            <PortalScene director={directorRef} />
-          </Suspense>
+          )}
         </PortalErrorBoundary>
       </div>
 
@@ -265,30 +314,32 @@ export default function BootSequence() {
         </p>
         <p
           ref={messageRef}
-          className="font-mono text-xl leading-relaxed text-violet-100 md:text-3xl drop-shadow-[0_0_8px_rgba(167,139,250,0.6)]"
+          className="h-[5.5rem] sm:h-[6rem] max-w-2xl font-mono text-xl leading-relaxed text-violet-100 md:text-3xl drop-shadow-[0_0_8px_rgba(167,139,250,0.6)] flex items-center justify-center"
         >
-          {text}
-          <span className="boot-caret">▋</span>
+          <span>
+            {text}
+            <span className="boot-caret">▋</span>
+          </span>
         </p>
 
-        {done && (
-          <div
-            ref={pillRef}
-            className="mt-12"
+        <div
+          ref={pillRef}
+          className={`mt-10 h-14 flex items-center justify-center transition-opacity duration-200 ${done ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+          aria-hidden={!done}
+        >
+          <button
+            id="gate-enter-btn"
+            type="button"
+            onClick={handleEnter}
+            tabIndex={done ? 0 : -1}
+            className="animate-pulse rounded-sm border border-violet-500/50 bg-violet-500/10 px-8 py-3 backdrop-blur-sm transition-all hover:bg-violet-500/30 hover:shadow-[0_0_20px_rgba(124,58,237,0.4)] hover:animate-none cursor-pointer"
+            aria-label="Enter the gate"
           >
-            <button
-              id="gate-enter-btn"
-              type="button"
-              onClick={handleEnter}
-              className="animate-pulse rounded-sm border border-violet-500/50 bg-violet-500/10 px-8 py-3 backdrop-blur-sm transition-all hover:bg-violet-500/30 hover:shadow-[0_0_20px_rgba(124,58,237,0.4)] hover:animate-none cursor-pointer"
-              aria-label="Enter the gate"
-            >
-              <p className="font-mono text-sm tracking-[0.25em] text-violet-200">
-                ENTER THE GATE
-              </p>
-            </button>
-          </div>
-        )}
+            <p className="font-mono text-sm tracking-[0.25em] text-violet-200">
+              ENTER THE GATE
+            </p>
+          </button>
+        </div>
       </div>
     </div>
   );

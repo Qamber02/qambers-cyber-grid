@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { motion, MotionConfig } from 'framer-motion';
 import { lazy, Suspense } from 'react';
 import { portfolioData } from '@/data/portfolio';
 
@@ -13,6 +13,7 @@ const SkillsSection = () => {
   const count = groups.reduce((total, [, skills]) => total + skills.length, 0);
 
   return (
+    <MotionConfig reducedMotion="user">
     <section id="skills" className="min-h-screen px-4 py-24">
       <div className="mx-auto max-w-6xl">
         <p className="system-label text-violet-300">INVENTORY // EQUIPPED GEAR</p>
@@ -51,7 +52,7 @@ const SkillsSection = () => {
               <span className="system-label text-violet-300">EQUIPPED WEAPON</span>
               <span className="font-mono text-xs text-violet-100/45">RUNE DAGGER</span>
             </div>
-            <div className="relative w-full h-[400px] lg:h-full min-h-[360px] flex items-center justify-center py-1">
+            <div className="relative w-full h-[400px] lg:h-auto lg:flex-1 min-h-[360px] flex items-center justify-center py-1">
               <Suspense fallback={<div className="prop-fallback">◇</div>}>
                 <FloatingProp kind="dagger" />
               </Suspense>
@@ -63,6 +64,7 @@ const SkillsSection = () => {
         </div>
       </div>
     </section>
+    </MotionConfig>
   );
 };
 

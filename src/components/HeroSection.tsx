@@ -2,18 +2,22 @@ import { ArrowUpRight, FileText, Github, Shield } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { portfolioData } from '@/data/portfolio';
+import { useGate } from './GateContext';
 
 const FloatingProp = lazy(() => import('./three/FloatingProp'));
 
-const HeroSection = () => (
+const HeroSection = () => {
+  const { status } = useGate();
+
+  return (
   <section className="relative flex min-h-screen items-center justify-center overflow-hidden py-16 md:py-24">
     {/* Ambient background glow */}
     <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-violet-600/5 rounded-full blur-[160px]" />
     <div className="pointer-events-none absolute top-1/2 right-1/4 -translate-y-1/2 w-[500px] h-[500px] bg-red-600/5 rounded-full blur-[140px]" />
 
-    <div className="mx-auto grid w-full max-w-[1600px] items-center gap-10 px-6 sm:px-10 py-8 lg:grid-cols-[1.1fr_1fr_0.95fr] lg:gap-12">
+    <div className="mx-auto grid w-full max-w-[1600px] items-center gap-10 px-6 sm:px-10 py-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(240px,0.95fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1.1fr)_minmax(300px,1fr)_minmax(0,0.95fr)] lg:gap-6 xl:gap-10 2xl:gap-12">
       {/* Left Column: Player Info & System HUD */}
-      <div className="relative z-10 w-full">
+      <div className="relative z-10 w-full min-w-0">
         <div className="relative z-10">
           {/* System Header Badge */}
           <div className="inline-flex items-center gap-2.5 rounded-full border border-violet-400/30 bg-violet-950/40 px-4 py-2 backdrop-blur-md mb-6">
@@ -31,7 +35,7 @@ const HeroSection = () => (
           </p>
 
           {/* Headline - Text design preserved */}
-          <h1 className="max-w-3xl text-6xl font-extrabold leading-[0.95] tracking-tight text-white sm:text-7xl md:text-8xl lg:text-9xl">
+          <h1 className="max-w-3xl text-6xl font-extrabold leading-[0.95] tracking-tight text-white sm:text-7xl md:text-8xl lg:text-6xl xl:text-7xl 2xl:text-8xl">
             Arise,<br />
             <span className="bg-gradient-to-r from-violet-300 via-violet-400 to-purple-500 bg-clip-text text-transparent drop-shadow-[0_0_35px_rgba(167,139,250,0.5)]">
               Qamber.
@@ -70,28 +74,38 @@ const HeroSection = () => (
       </div>
 
       {/* Center Column: RED Marker Side - Free-Floating 3D Dagger with Magic Rune Aura */}
-      <div className="relative mx-auto w-full h-[550px] sm:h-[640px] lg:h-[720px] flex items-center justify-center">
-        {/* Pure Alpha Transparent Magic Rune Circle Background */}
+      <div className="relative mx-auto w-full min-w-[240px] h-[480px] sm:h-[580px] lg:h-[620px] xl:h-[680px] 2xl:h-[720px] flex items-center justify-center">
+        {/* Pure Alpha Transparent Magic Rune Circle Background (mounted only after entering gate) */}
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <img
-            src="/images/magic-rune-circle-transparent.png"
-            alt="Magic Rune Aura"
-            className="w-[480px] h-[480px] sm:w-[580px] sm:h-[580px] lg:w-[680px] lg:h-[680px] max-w-none object-contain opacity-90 animate-[spin_120s_linear_infinite]"
-          />
+          {status === 'entered' && (
+            <img
+              src="/images/magic-rune-circle-transparent.webp"
+              alt="Magic Rune Aura"
+              width={560}
+              height={560}
+              decoding="async"
+              fetchPriority="high"
+              className="w-[340px] h-[340px] sm:w-[460px] sm:h-[460px] lg:w-[320px] lg:h-[320px] xl:w-[420px] xl:h-[420px] 2xl:w-[560px] 2xl:h-[560px] max-w-none object-contain opacity-90 animate-[spin_120s_linear_infinite]"
+            />
+          )}
         </div>
 
-        <Suspense fallback={<div className="prop-fallback text-4xl" aria-hidden="true"><span>◇</span></div>}>
-          <FloatingProp kind="dagger" fillRatio={0.98} interactive={true} />
-        </Suspense>
+        {status === 'entered' ? (
+          <Suspense fallback={<div className="prop-fallback text-4xl" aria-hidden="true"><span>◇</span></div>}>
+            <FloatingProp kind="dagger" fillRatio={0.88} interactive={true} />
+          </Suspense>
+        ) : (
+          <div className="prop-fallback text-4xl" aria-hidden="true"><span>◇</span></div>
+        )}
       </div>
 
       {/* Far Right Column: BLUE Marker Side - Equipped WEAPON Heading, Stats & Action Buttons (Shifted Right) */}
-      <div className="relative z-10 space-y-5 text-left pl-6 sm:pl-10 lg:pl-16">
+      <div className="relative z-10 min-w-0 space-y-5 text-left lg:pl-2 xl:pl-8 2xl:pl-14">
         <div>
           <p className="mb-3 font-mono text-xs sm:text-sm tracking-widest text-red-400">
             [System] Primary Item // Class: S-Rank
           </p>
-          <h2 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-extrabold leading-[1.08] tracking-tight text-white">
+          <h2 className="text-5xl sm:text-6xl md:text-7xl lg:text-5xl xl:text-6xl 2xl:text-7xl font-extrabold leading-[1.08] tracking-tight text-white">
             Equipped,<br />
             <span className="block mt-1 bg-gradient-to-r from-red-400 via-rose-500 to-red-600 bg-clip-text text-transparent drop-shadow-[0_0_35px_rgba(239,68,68,0.6)]">
               WEAPON.
@@ -152,6 +166,7 @@ const HeroSection = () => (
       </div>
     </div>
   </section>
-);
+  );
+};
 
 export default HeroSection;

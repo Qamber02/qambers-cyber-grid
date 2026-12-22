@@ -1,18 +1,23 @@
 /**
- * Centralized 3D model preloading.
+ * Targeted 3D model preloading helpers.
  *
- * Imported eagerly from main.tsx so GLB fetches start immediately —
- * before any lazy-loaded component mounts. This eliminates the
- * delay caused by useGLTF.preload() being deferred behind React.lazy() chunks.
+ * Preloads only the specific GLB requested by the active screen or transition,
+ * keeping initial first-screen payloads lean while preserving the local Draco decoder.
  */
 import { useGLTF } from '@react-three/drei';
 
-// ── Draco decoder: use local WASM files instead of Google CDN ──
-// Local files at /public/draco/ avoid DNS + TLS overhead to gstatic.com
-// and work reliably on restricted networks (university/campus WiFi).
-useGLTF.setDecoderPath('/draco/');
+export const DRACO_DECODER_PATH = '/draco/';
 
-// ── Preload all GLB models immediately ──
-useGLTF.preload('/models/optimized/portal-ring.glb');
-useGLTF.preload('/models/optimized/rune-dagger.glb');
-useGLTF.preload('/models/optimized/crystal-core.glb');
+useGLTF.setDecoderPath(DRACO_DECODER_PATH);
+
+export function preloadPortalModel(): void {
+  useGLTF.preload('/models/optimized/portal-ring.glb', DRACO_DECODER_PATH);
+}
+
+export function preloadDaggerModel(): void {
+  useGLTF.preload('/models/optimized/rune-dagger.glb', DRACO_DECODER_PATH);
+}
+
+export function preloadCrystalModel(): void {
+  useGLTF.preload('/models/optimized/crystal-core.glb', DRACO_DECODER_PATH);
+}

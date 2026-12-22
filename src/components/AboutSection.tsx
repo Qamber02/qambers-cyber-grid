@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { motion, MotionConfig } from 'framer-motion';
 import { lazy, Suspense } from 'react';
 import { portfolioData } from '@/data/portfolio';
 import StatSheet from './StatSheet';
@@ -6,12 +6,13 @@ import StatSheet from './StatSheet';
 const FloatingProp = lazy(() => import('./three/FloatingProp'));
 
 const AboutSection = () => (
+  <MotionConfig reducedMotion="user">
   <section id="about" className="relative min-h-screen px-4 py-20 overflow-hidden">
     {/* Subtle Hero Background Overlay */}
     <div 
       className="absolute inset-0 w-full h-full opacity-[0.12] pointer-events-none mix-blend-screen" 
       style={{
-        backgroundImage: 'url(/images/soldiers.jpg)',
+        backgroundImage: 'url(/images/soldiers.webp)',
         backgroundSize: 'cover',
         backgroundPosition: 'top center',
         maskImage: 'linear-gradient(to bottom, transparent 0%, black 10%, black 60%, transparent 100%)',
@@ -70,6 +71,7 @@ const AboutSection = () => (
       </div>
     </div>
   </section>
+  </MotionConfig>
 );
 
 export default AboutSection;
