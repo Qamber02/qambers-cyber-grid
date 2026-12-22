@@ -24,7 +24,7 @@ export interface ProjectData {
   repo?: string;
 }
 
-export interface HeroProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface HeroProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
   title?: React.ReactNode;
   subtitle?: string;
   projects: ProjectData[];
